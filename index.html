@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tính tuổi nghỉ hưu</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #fff; --text: #1d1d1b; --muted: #6b6a66;
+    --line: #e3e1dc; --accent: #a4161a; --ok: #1f6f43;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --card: #1f1f1d; --text: #ecebe8; --muted: #9c9a95;
+      --line: #33322f; --accent: #e05a5e; --ok: #5cc28a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 440px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .sex { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .sex input { position: absolute; opacity: 0; }
+  .sex span { display: block; text-align: center; padding: 10px; border: 1px solid var(--line);
+    border-radius: 8px; cursor: pointer; }
+  .sex input:checked + span { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .sex input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type=date] { width: 100%; padding: 10px; font: inherit; color: inherit; background: transparent;
+    border: 1px solid var(--line); border-radius: 8px; }
+  #out { margin-top: 16px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0;
+    border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row b { text-align: right; }
+  .status { margin-top: 12px; font-size: 14px; }
+  .status.done { color: var(--ok); }
+  .err { color: var(--accent); font-size: 14px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tính tuổi nghỉ hưu</h1>
+  <p class="sub">Điều kiện lao động bình thường, theo Nghị định 135/2020/NĐ-CP</p>
+
+  <div class="card">
+    <label>Giới tính</label>
+    <div class="sex" role="radiogroup">
+      <label><input type="radio" name="sex" value="nam" checked><span>Nam</span></label>
+      <label><input type="radio" name="sex" value="nu"><span>Nữ</span></label>
+    </div>
+    <label for="dob">Ngày sinh</label>
+    <input type="date" id="dob" min="1940-01-01" max="2010-12-31">
+  </div>
+
+  <div id="out"></div>
+
+  <footer>
+    Thời điểm nghỉ hưu là tháng liền kề sau tháng đủ tuổi. Làm nghề nặng nhọc, độc hại hoặc
+    suy giảm khả năng lao động có thể nghỉ sớm hơn (tối đa 5 năm), trang này chưa tính.
+    Đối chiếu: <a href="https://xaydungchinhsach.chinhphu.vn/tra-cuu-tuoi-nghi-huu-thoi-diem-nghi-huu-cua-nguoi-lao-dong-theo-nam-sinh-119241029170451525.htm" target="_blank" rel="noopener">bảng tra của Chính phủ</a>.
+  </footer>
+</main>
+
+<script type="module">
+  import { retirement, formatAge } from "./retire.js";
+
+  const out = document.getElementById("out");
+  const dob = document.getElementById("dob");
+
+  function render() {
+    const sex = document.querySelector("input[name=sex]:checked").value;
+    if (!dob.value) { out.innerHTML = ""; return; }
+    const [y, m] = dob.value.split("-").map(Number);
+    let r;
+    try { r = retirement(sex, y, m); }
+    catch (e) { out.innerHTML = `<p class="err">${e.message}</p>`; return; }
+
+    const now = new Date();
+    const nowIdx = now.getFullYear() * 12 + now.getMonth();
+    const retireIdx = r.retireYear * 12 + (r.retireMonth - 1);
+    const left = retireIdx - nowIdx;
+    const status = left <= 0
+      ? `<p class="status done">Đã đến tuổi nghỉ hưu (từ tháng ${r.retireMonth}/${r.retireYear}).</p>`
+      : `<p class="status">Còn ${[Math.floor(left / 12) && Math.floor(left / 12) + " năm", left % 12 && (left % 12) + " tháng"].filter(Boolean).join(" ")} nữa.</p>`;
+
+    out.innerHTML = `
+      <div class="card">
+        <div class="row"><span>Tuổi nghỉ hưu</span><b>${formatAge(r.ageMonths)}</b></div>
+        <div class="row"><span>Đủ tuổi vào</span><b>tháng ${r.reachMonth}/${r.reachYear}</b></div>
+        <div class="row"><span>Nghỉ hưu từ</span><b>tháng ${r.retireMonth}/${r.retireYear}</b></div>
+        ${status}
+      </div>`;
+  }
+
+  dob.addEventListener("input", render);
+  document.querySelectorAll("input[name=sex]").forEach(el => el.addEventListener("change", render));
+</script>
+</body>
+</html>
